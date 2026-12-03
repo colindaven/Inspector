@@ -2,11 +2,20 @@
 
 A reference-free assembly evaluator.
 
-Author: Maggi Chen
-
-Email: maggic@uab.edu
+Author: Maggi Chen (maggic@uab.edu)
 
 Last updated: Aug. 25, 2024
+
+## Table of contents
+- [Quick start](#quick-start)
+- [Description](#description)
+- [Dependencies](#dependencies)
+- [Installation](#installation)
+- [General usage](#general-usage)
+- [Use cases](#use-cases)
+- [Choosing an aligner](#choosing-an-aligner)
+- [Output file descriptions](#output-file-descriptions)
+- [Citing Inspector](#citing-inspector)
 
 ## Quick Start
 ```sh
@@ -30,62 +39,63 @@ inspector-correct.py -i inspector_out/ --datatype pacbio-hifi -o inspector_out/
 
 ```
 
-
-
 ## Description
 
 Inspector is a tool for assembly evaluation with long read data. The input includes a contig file, long reads (PacBio CLR, PacBio HiFi, Oxford Nanopore, or mixed platform), and a reference genome (optional). The output includes a summary report, a read-to-contig alignment file, and lists of structural and small-scale errors. This program was tested on an x86_64 Linux system with 128GB of physical memory.
 
 ## Dependencies
+Inspector:
 
-Dependencies for Inspector:
+| Tool | Notes |
+|------|-------|
+| python | |
+| pysam | |
+| statsmodels | tested with version 0.10.1 |
+| minimap2 | default aligner; tested with versions 2.10 and 2.15 |
+| samtools | tested with version 1.9 |
+| bonefish | optional; only needed with `--aligner bonefish` |
 
-* python  
-* pysam
-* statsmodels (tested with version 0.10.1)
+Inspector error correction module:
 
-* minimap2  (tested with version 2.10 and 2.15)
-* samtools  (tested with version 1.9)
-* bonefish  (OPTIONAL, only needed with `--aligner bonefish`)
-
-
-
-Dependencies for the Inspector error correction module:
-* flye  (tested with version 2.8.3)
-
+| Tool | Notes |
+|------|-------|
+| flye | tested with version 2.8.3 |
 
 ## Installation
 
-To create an environment with conda (recommended):
+### Conda (recommended)
 ```
 conda create --name ins
 conda activate ins
 conda install -c bioconda inspector
-
 ```
-Git install after installing all the dependencies. 
+
+### From Git
+Install all the dependencies first, then:
 ```
 git clone https://github.com/ChongLab/Inspector.git
 export PATH=$PWD/Inspector/:$PATH
 ```
 
+### Docker
+The provided [Dockerfile](Dockerfile) builds an image with Inspector and its dependencies (minimap2, bonefish, samtools, Flye):
+```
+docker build -t inspector .
+docker run --rm -v $PWD:/data -w /data inspector inspector.py -c contig.fa -r reads.fastq -o inspector_out/ --datatype hifi
+```
 
-
-A subset of human genome assembly is available as testing dataset to validate successful installation. The contig_test.fa includes two contigs (1.4Mbp and 10Kbp). The read_test.fastq.gz includes ~60X PacBio HiFi reads belonging to these two contigs. There are 3 structural errors and 281 small-scale errors present in the testing dataset.
+### Test dataset
+A subset of a human genome assembly is available to validate a successful installation. [contig_test.fa](testdata/contig_test.fa) includes two contigs (1.4Mbp and 10Kbp). [read_test.fastq.gz](testdata/read_test.fastq.gz) includes ~60X PacBio HiFi reads belonging to these two contigs. The dataset contains 3 structural errors and 281 small-scale errors.
 ```
 cd Inspector/
 ./inspector.py -c testdata/contig_test.fa -r testdata/read_test.fastq.gz -o test_out/ --datatype hifi 
 ./inspector-correct.py -i test_out/ --datatype pacbio-hifi 
 ```
-(The Inspector evaluation on testing dataset should finish within several minutes with 4 CPUs and 400MB memory.
-The Inspector error correction should finish within 10-15 minutes with 4 CPUs and 500MB memory.)
-
+The evaluation should finish within several minutes with 4 CPUs and 400MB memory. The error correction should finish within 10-15 minutes with 4 CPUs and 500MB memory.
 
 ## General usage
 
-
 ```
-
 inspector.py [-h] -c contig.fa -r raw_reads.fa -o output_dict/
   required arguments:
   --contig,-c           FASTA/FASTQ file containing contig sequences to be evaluated
@@ -107,8 +117,6 @@ inspector.py [-h] -c contig.fa -r raw_reads.fa -o output_dict/
   --skip_base_error     Skip the step of identifying small-scale errors
   --skip_base_error_detect      Skip the step of detecting small-scale errors from pileup
 
-
-
 inspector-correct.py [-h] -i inspector_out/ --datatype pacbio-raw 
   required arguments:
   --inspector,-i        Inspector evaluation directory with original file names
@@ -127,10 +135,6 @@ Inspector evaluates the contigs and identifies assembly errors with sequencing r
 ```
 inspector.py -c contig.fa -r rawreads.1.fastq rawreads.2.fastq -o inspector_out/ --datatype clr
 ```
-Use bonefish instead of minimap2 for read alignment (`-x ont` is used with `--datatype nanopore`):
-```
-inspector.py -c contig.fa -r nanopore.fastq -o inspector_out/ --datatype nanopore --aligner bonefish
-```
 Or use a mixed data type:
 ```
 inspector.py -c contig.fa -r rawreads.fastq nanopore.fastq -o inspector_out/ --datatype mixed
@@ -146,14 +150,18 @@ inspector.py -c contig.fa -r emptyfile -o inspector_out/ --skip_base_error --ski
 ```
 Do not use the `--skip` options unless you are repeating the evaluation with the same contig and read files in the same output directory. These may help save time when testing different options for error detection.
 
-
-
 Inspector provides an error-correction module to improve assembly accuracy. High-accuracy reads are recommended, especially for small-scale error correction:
-(Note that only reads from single platform are supported for error correction.)
+(Note that only reads from a single platform are supported for error correction.)
 ```
 inspector-correct.py -i inspector_out/ --datatype pacbio-hifi -o inspector_out/ 
 ```
 
+## Choosing an aligner
+Reads are mapped to the contigs with minimap2 by default. bonefish can be used instead with `--aligner`:
+```
+inspector.py -c contig.fa -r nanopore.fastq -o inspector_out/ --datatype nanopore --aligner bonefish
+```
+With bonefish, the preset `-x ont` is used for `--datatype nanopore`; other data types use the bonefish default preset. Alignments are sorted with samtools, so downstream steps are identical for both aligners. Contig-to-reference alignment (`--ref`) always uses minimap2, so minimap2 must be installed in either case.
 
 ## Output file descriptions
 Inspector writes its evaluation reports into a new directory to avoid conflicts in file names. Inspector error correction uses the evaluation results to generate corrected assembly. The output directory of Inspector includes:
@@ -179,8 +187,6 @@ The ninth column indicates the p-value from binomial test.
 ### contig_corrected.fa 
 The output corrected assembly of Inspector error-correction module. <br />
 Only contigs contained in the valid_contig.fa file (longer than --min_contig_length) are corrected. The small-scale errors listed in small_scale_error.bed should all be fixed. The structural errors in structural_error.bed are fixed if the local de novo assembly generates a full-length contig that can be confidently aligned to the original error region. Otherwise, the original sequence is retained. 
-
-
 
 ## Citing Inspector
 If you use Inspector, please cite
