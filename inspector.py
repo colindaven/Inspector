@@ -16,6 +16,7 @@ parser.add_argument('--version', action='version', version='Inspector_v1.0.1')
 parser.add_argument('-c','--contig',action='append', dest='contigfile',default=[],help='assembly contigs in FASTA format',required=True)
 parser.add_argument('-r','--read',type=str,default=False,help='sequencing reads in FASTA/FASTQ format',required=True,nargs='+')
 parser.add_argument('-d','--datatype',type=str,default='clr',help='Input read type. (clr, hifi, nanopore) [clr]')
+parser.add_argument('--aligner',type=str,default='minimap2',choices=['minimap2','bonefish'],help='read aligner. (minimap2, bonefish) [minimap2]')
 parser.add_argument('-o','--outpath',type=str,default='./adenovo_evaluation-out/',help='output directory')
 parser.add_argument('--ref',type=str,default=False,help='OPTIONAL reference genome in FASTA format')
 
@@ -91,7 +92,12 @@ logf.close()
 if not denovo_args.skip_read_mapping:
 	inputfileid=1
 	for inputfile in validate_read:
-		os.system("minimap2 -a -Q  -N 1 -I 10G -t " + str(denovo_args.thread) + "  "+denovo_args.outpath+"valid_contig.fa " + inputfile + " | samtools sort -@ " + str(denovo_args.thread) + " -o  "+denovo_args.outpath+"read_to_contig_"+str(inputfileid)+".bam")
+		if denovo_args.aligner=='bonefish':
+			bonefish_preset=" -x ont" if denovo_args.datatype=='nanopore' else ""
+			unsorted_bam=denovo_args.outpath+"read_to_contig_unsorted_"+str(inputfileid)+".bam"
+			os.system("bonefish -t " + str(denovo_args.thread) + bonefish_preset + " -o " + unsorted_bam + " " + denovo_args.outpath+"valid_contig.fa " + inputfile + " && samtools sort -@ " + str(denovo_args.thread) + " -o " + denovo_args.outpath+"read_to_contig_"+str(inputfileid)+".bam " + unsorted_bam + " && rm " + unsorted_bam)
+		else:
+			os.system("minimap2 -a -Q  -N 1 -I 10G -t " + str(denovo_args.thread) + "  "+denovo_args.outpath+"valid_contig.fa " + inputfile + " | samtools sort -@ " + str(denovo_args.thread) + " -o  "+denovo_args.outpath+"read_to_contig_"+str(inputfileid)+".bam")
 		inputfileid+=1
 	if len(validate_read)>1:
 		os.system("samtools merge  "+denovo_args.outpath+"read_to_contig.bam  "+denovo_args.outpath+"read_to_contig_*.bam")

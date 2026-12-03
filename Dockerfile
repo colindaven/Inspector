@@ -23,6 +23,10 @@ RUN pip install pysam
 RUN python -m pip install -U matplotlib
 RUN pip install statsmodels==0.10.1
 
+# install bonefish aligner
+RUN mkdir /opt/bonefish && cd /opt/bonefish && wget -q --no-check-certificate https://github.com/DylanCosto/bonefish/releases/download/v0.5.0/bonefish-v0.5.0-linux-x86_64.tar.gz && tar -xzf bonefi>
+ENV PATH=/opt/bonefish:$PATH
+
 
 RUN curl -L  https://github.com/samtools/samtools/releases/download/1.9/samtools-1.9.tar.bz2 | tar -jxvf -
 WORKDIR samtools-1.9

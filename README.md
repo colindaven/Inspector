@@ -6,7 +6,7 @@ Author: Maggi Chen
 
 Email: maggic@uab.edu
 
-Current update: Aug. 25, 2024
+Last updated: Aug. 25, 2024
 
 ## Quick Start
 ```sh
@@ -34,9 +34,9 @@ inspector-correct.py -i inspector_out/ --datatype pacbio-hifi -o inspector_out/
 
 ## Description
 
-Inspector is a tool for assembly evaluation with long read data. The input includes a contig file, long reads (PacBio CLR, PacBio HiFi, Oxford Nanopore, or mixed platform), and a reference genome (optional). The output includes A summary report, read-to-contig alignment file, a list of structrual errors and small-scale errors. This program was tested on a x86_64 Linux system with a 128GB physical memory.
+Inspector is a tool for assembly evaluation with long read data. The input includes a contig file, long reads (PacBio CLR, PacBio HiFi, Oxford Nanopore, or mixed platform), and a reference genome (optional). The output includes a summary report, a read-to-contig alignment file, and lists of structural and small-scale errors. This program was tested on an x86_64 Linux system with 128GB of physical memory.
 
-## Depencency
+## Dependencies
 
 Dependencies for Inspector:
 
@@ -46,9 +46,11 @@ Dependencies for Inspector:
 
 * minimap2  (tested with version 2.10 and 2.15)
 * samtools  (tested with version 1.9)
+* bonefish  (OPTIONAL, only needed with `--aligner bonefish`)
 
 
-Dependencies for Inspector error correction module:
+
+Dependencies for the Inspector error correction module:
 * flye  (tested with version 2.8.3)
 
 
@@ -93,6 +95,7 @@ inspector.py [-h] -c contig.fa -r raw_reads.fa -o output_dict/
   -h, --help            Show this help message and exit
   --version             Show program's version number and exit
   --datatype,-d         Input read type. (clr, hifi, nanopore, mixed) [clr]
+  --aligner             Read aligner for mapping reads to contigs. (minimap2, bonefish) [minimap2]
   --ref                 OPTIONAL reference genome in .fa format
   --thread,-t           Number of threads. [8]
   --min_contig_length   Minimal length for a contig to be evaluated [10000]
@@ -120,24 +123,28 @@ inspector-correct.py [-h] -i inspector_out/ --datatype pacbio-raw
 ```
 
 ## Use cases
-Inspector evaluates the contigs and identifies assembly errors with sequencing reads. You can use reads from single platform:
+Inspector evaluates the contigs and identifies assembly errors with sequencing reads. You can use reads from a single platform:
 ```
 inspector.py -c contig.fa -r rawreads.1.fastq rawreads.2.fastq -o inspector_out/ --datatype clr
+```
+Use bonefish instead of minimap2 for read alignment (`-x ont` is used with `--datatype nanopore`):
+```
+inspector.py -c contig.fa -r nanopore.fastq -o inspector_out/ --datatype nanopore --aligner bonefish
 ```
 Or use a mixed data type:
 ```
 inspector.py -c contig.fa -r rawreads.fastq nanopore.fastq -o inspector_out/ --datatype mixed
 ```
 Reference-based evaluation is also supported:
-(Note that reported assembly error from reference-based mode will contain genetic variants)
+(Note that assembly errors reported in reference-based mode will include genetic variants)
 ```
 inspector.py -c contig.fa -r rawreads.fastq --ref reference.fa -o inspector_out/ --datatype clr
 ```
-If only the continuity analysis is needed, simply provide an empty file for --read:
+If only the continuity analysis is needed, simply provide an empty file for `--read`:
 ```
 inspector.py -c contig.fa -r emptyfile -o inspector_out/ --skip_base_error --skip_structural_error
 ```
-For the '--skip' options, do not use unless you are repeating the evaluation with same contig and read files in the same output directory. These may help save time when testing different options for error detection.
+Do not use the `--skip` options unless you are repeating the evaluation with the same contig and read files in the same output directory. These may help save time when testing different options for error detection.
 
 
 
@@ -149,7 +156,7 @@ inspector-correct.py -i inspector_out/ --datatype pacbio-hifi -o inspector_out/
 
 
 ## Output file descriptions
-Inspector writes its evaluation reports into a new directory to avoid conflicts in file names. Inspector error correction uses the evaluationary results to generate corrected assembly. The output directory of Inspector includes:
+Inspector writes its evaluation reports into a new directory to avoid conflicts in file names. Inspector error correction uses the evaluation results to generate corrected assembly. The output directory of Inspector includes:
 
 ### summary_statistics
 An evaluation report of the input assembly. This file includes the contig continuity statistics reports, the read mapping summary, number of structural and small-scale errors, the QV score, and the contig alignment summary from reference-based mode when available. An assembly with expected total length, high read-to-contig mapping rate, low number of structural and small-scale errors, and high QV score indicates a high assembly quality. When the reference genome is provided, a higher genome coverage and NA50 also indicates more complete assembly.
@@ -158,7 +165,7 @@ An evaluation report of the input assembly. This file includes the contig contin
 This file includes all structural errors identified in the assembly. <br />
 The first, second and third column indicate the contig, start and end position of structural error. For Expansions and Inversions, the size of error equals the distance between start and end position. For Collapses, the collapsed sequences are missing in the contigs, therefore the EndPosition is StartPosition+1. The length of collapsed sequence should be inferred from the Size column. For HaplotypeSwitches, Inspector normally considers the haplotype containing Expansion-like pattern as haplotype 1, and considers the haplotype with Collapse-like pattern as haplotype 2. The position of error in haplotype1 and haplotype2 are separated by ";" in the second and third columns. <br />
 The fourth column indicates the number of error-supporting reads. A high number of error-supporting reads indicates a confident error call. <br />
-The fifth and sixth column indicates the type and size of the erorr. For HaplotypeSwitch, the error sizes in the two haplotypes are usually different. Inspector normally lists the size in haplotype1 and haplotype2, corresponding to the position columns. <br />
+The fifth and sixth column indicates the type and size of the error. For HaplotypeSwitch, the error sizes in the two haplotypes are usually different. Inspector normally lists the size in haplotype1 and haplotype2, corresponding to the position columns. <br />
 Column seven to twelve include other information about the structural errors. These are kept for developmental purpose. 
 
 ### small_scale_error.bed
@@ -167,11 +174,11 @@ The first, second and third column indicate the contig, start and end position o
 The fourth and fifth column indicate the base in the contig and in the reads. <br />
 The sixth and seventh column indicate the number of error-supporting reads and the local sequencing depth. A high supporting-read-to-depth ratio means a confident error call. <br />
 The eighth column indicates the type of error. <br />
-The nineth column indicates the p-value from binominal test. 
+The ninth column indicates the p-value from binomial test. 
 
 ### contig_corrected.fa 
 The output corrected assembly of Inspector error-correction module. <br />
-Only contigs contained in the valid_contig.fa file (longer than --min_contig_length) are corrected. The small-scale errors listed in small_scale_error.bed should all be fixed. The structural errors in structural_error.bed are fixed if the local de novo assembly generates a full-length contig that can be confidently aligned to the original error region. Otherwise, the original sequence will be remained. 
+Only contigs contained in the valid_contig.fa file (longer than --min_contig_length) are corrected. The small-scale errors listed in small_scale_error.bed should all be fixed. The structural errors in structural_error.bed are fixed if the local de novo assembly generates a full-length contig that can be confidently aligned to the original error region. Otherwise, the original sequence is retained. 
 
 
 
